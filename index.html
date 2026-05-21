@@ -1,0 +1,862 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>状态清单</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="top-bar">
+        <div>
+          <p class="eyebrow">今日执行</p>
+          <h1>状态清单</h1>
+        </div>
+        <div class="top-actions">
+          <div class="today-pill" id="todayText"></div>
+          <button id="newDayBtn" type="button">新的一天</button>
+        </div>
+      </section>
+
+      <section class="save-panel">
+        <div>
+          <strong id="saveStatus">脚本加载中...</strong>
+          <p>你输入的清单会保存在这个浏览器里，刷新页面也还在。</p>
+        </div>
+        <span>本地保存</span>
+      </section>
+
+      <section class="status-panel" id="statusPanel">
+        <div class="status-copy">
+          <p class="eyebrow">当前状态</p>
+          <h2 id="modeTitle">准备开始</h2>
+          <p id="modeHint">选择一件必要事项开始，或者先记录一个临时插入。</p>
+        </div>
+        <div class="timer-box">
+          <span id="timerText">00:00</span>
+          <small id="activeTaskText">还没有开始事项</small>
+        </div>
+      </section>
+
+      <section class="action-strip">
+        <button class="primary active-action" id="pauseBtn" type="button">暂停并切到闲时</button>
+        <button id="resumeBtn" type="button">回到主线</button>
+        <button id="finishBtn" type="button">完成正在计时</button>
+        <button id="interruptBtn" type="button">+ 临时事项</button>
+      </section>
+
+      <section class="input-grid">
+        <form class="add-form" id="mustForm" data-list="must" action="javascript:void(0)">
+          <label for="mustInput">添加必要事项</label>
+          <div class="input-row">
+            <input id="mustInput" name="title" placeholder="例如：完成招聘周报" autocomplete="off" />
+            <button id="mustSaveBtn" type="button" onclick="window.saveMustFromInput && window.saveMustFromInput()">保存到必要清单</button>
+          </div>
+        </form>
+        <form class="add-form" id="spareForm" data-list="spare" action="javascript:void(0)">
+          <label for="spareInput">添加闲时事项</label>
+          <div class="input-row">
+            <input id="spareInput" name="title" placeholder="例如：读一篇收藏文章" autocomplete="off" />
+            <button id="spareSaveBtn" type="button" onclick="window.saveSpareFromInput && window.saveSpareFromInput()">保存到闲时清单</button>
+          </div>
+          <div class="spare-options">
+            <select name="subtype" aria-label="闲时标签">
+              <option value="3分钟小事">3分钟小事</option>
+              <option value="10分钟小事">10分钟小事</option>
+              <option value="低能量">低能量</option>
+              <option value="幸福小事">幸福小事</option>
+              <option value="收藏夹">收藏夹</option>
+              <option value="恢复专注">恢复专注</option>
+            </select>
+            <select name="estimate" aria-label="预计耗时">
+              <option value="3">预计 3 分钟</option>
+              <option value="10">预计 10 分钟</option>
+              <option value="15">预计 15 分钟</option>
+              <option value="30">预计 30 分钟</option>
+            </select>
+          </div>
+        </form>
+      </section>
+
+      <section class="import-section">
+        <div class="import-copy">
+          <p class="eyebrow">收藏夹转行动</p>
+          <h3>把躺着的链接、文章、想法，变成闲时可做的小任务</h3>
+        </div>
+        <div class="import-box">
+          <textarea id="collectionInput" placeholder="一行一个，例如：&#10;读完那篇组织发展文章&#10;https://example.com/article&#10;看收藏的视频前10分钟"></textarea>
+          <button id="importCollectionBtn" type="button">导入为闲时任务</button>
+        </div>
+      </section>
+
+      <section class="content-grid">
+        <section class="list-section">
+          <div class="section-head">
+            <h3>必要清单</h3>
+            <span id="mustCount"></span>
+          </div>
+          <div class="task-list" id="mustList"></div>
+        </section>
+
+        <section class="list-section">
+          <div class="section-head">
+            <h3>闲时清单</h3>
+            <button class="text-button" id="recommendBtn" type="button">AI 推荐一件</button>
+          </div>
+          <div class="filter-row" id="spareFilters"></div>
+          <div class="task-list" id="spareList"></div>
+        </section>
+
+        <section class="list-section">
+          <div class="section-head">
+            <h3>临时事项</h3>
+            <span id="interruptCount"></span>
+          </div>
+          <div class="task-list" id="interruptList"></div>
+        </section>
+      </section>
+
+      <section class="summary-section">
+        <div>
+          <p class="eyebrow">今日时间账本</p>
+          <h3>你把时间花在了哪里</h3>
+        </div>
+        <div class="summary-grid" id="summaryGrid"></div>
+      </section>
+
+      <section class="agent-section">
+        <div class="agent-head">
+          <div>
+            <p class="eyebrow">状态 Agent</p>
+            <h3>告诉我你现在的状态，我帮你选下一步</h3>
+          </div>
+          <span id="agentMood">待命</span>
+        </div>
+        <div class="agent-layout">
+          <div class="agent-chat" id="agentChat"></div>
+          <div class="agent-side">
+            <div class="quick-prompts">
+              <button type="button" data-agent-prompt="我现在有点累">我累了</button>
+              <button type="button" data-agent-prompt="我只有10分钟">只有10分钟</button>
+              <button type="button" data-agent-prompt="临时开会了">临时开会</button>
+              <button type="button" data-agent-prompt="帮我复盘今天">帮我复盘</button>
+              <button type="button" data-agent-prompt="帮我整理收藏夹">整理收藏夹</button>
+              <button type="button" data-agent-prompt="结束今天，迁移到明天">结束今天</button>
+            </div>
+            <div class="agent-input-row">
+              <input id="agentInput" placeholder="例如：帮我加主线任务：写招聘复盘" autocomplete="off" />
+              <button id="agentSendBtn" type="button">发送</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="review-section">
+        <div>
+          <p class="eyebrow">今日复盘</p>
+          <h3>不是评判自己，是看见真实的一天</h3>
+        </div>
+        <div class="review-grid" id="reviewGrid"></div>
+        <div class="day-close" id="dayCloseText"></div>
+      </section>
+    </main>
+
+    <dialog id="interruptDialog">
+      <form method="dialog" class="dialog-card" id="interruptForm">
+        <h3>记录临时插入</h3>
+        <label for="interruptTitle">发生了什么</label>
+        <input id="interruptTitle" name="title" placeholder="例如：临时电话 / 同事咨询 / 快递" />
+        <label for="interruptType">类型</label>
+        <select id="interruptType" name="type">
+          <option value="工作插入">工作插入</option>
+          <option value="生活插入">生活插入</option>
+          <option value="社交沟通">社交沟通</option>
+          <option value="家务琐事">家务琐事</option>
+          <option value="情绪恢复">情绪恢复</option>
+          <option value="无意识消耗">无意识消耗</option>
+        </select>
+        <div class="dialog-actions">
+          <button value="cancel" type="button" id="cancelInterruptBtn">取消</button>
+          <button class="primary" value="default" type="submit">开始记录</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script>
+      (function () {
+        var storageKey = "state-list-single-file-v1";
+        var memoryState = null;
+        var lastAddedTaskId = "";
+        var spareFilter = "全部";
+        var activeTaskId = "";
+        var startedAt = 0;
+        var previousTaskId = "";
+        var previousMustTaskId = "";
+        var mode = "idle";
+        var agentMessages = [];
+        var lastDayCloseText = "";
+        var modeOverrideHint = "";
+
+        var spareIdeas = [
+          ["晒 3 分钟太阳", "幸福小事", 3],
+          ["清理 5 个收藏夹链接", "收藏夹", 10],
+          ["读一篇收藏文章的前 3 段", "收藏夹", 10],
+          ["给很久没联系的人发一句问候", "幸福小事", 3],
+          ["整理桌面一个小角落", "低能量", 10],
+          ["喝一杯水，顺便站起来走一圈", "恢复专注", 3],
+          ["听一首以前很喜欢的歌", "幸福小事", 3],
+          ["做 3 分钟拉伸", "恢复专注", 3]
+        ];
+        var spareFilters = ["全部", "3分钟小事", "10分钟小事", "低能量", "幸福小事", "收藏夹", "恢复专注", "AI推荐"];
+
+        function $(id) {
+          return document.getElementById(id);
+        }
+
+        function makeTask(title, type, subtype, estimateMinutes) {
+          return {
+            id: String(Date.now()) + "-" + String(Math.random()).slice(2),
+            title: title,
+            type: type,
+            subtype: subtype || "",
+            estimateMinutes: Number(estimateMinutes || 0),
+            done: false,
+            spentMs: 0,
+            createdAt: Date.now()
+          };
+        }
+
+        function defaultState() {
+          return {
+            lastSavedAt: Date.now(),
+            tasks: [
+              makeTask("写下今天最必要的一件事", "must", "", 30),
+              makeTask("把一个躺在收藏夹里的内容变成小行动", "spare", "收藏夹", 10),
+              makeTask("站起来喝水，活动一下肩颈", "spare", "恢复专注", 3)
+            ]
+          };
+        }
+
+        function loadState() {
+          try {
+            var raw = window.localStorage && localStorage.getItem(storageKey);
+            if (raw) return JSON.parse(raw);
+          } catch (error) {
+            showStatus("本机浏览器保存受限，本次先临时保存", true);
+          }
+          memoryState = memoryState || defaultState();
+          return memoryState;
+        }
+
+        var state = loadState();
+
+        function saveState() {
+          state.lastSavedAt = Date.now();
+          memoryState = state;
+          try {
+            localStorage.setItem(storageKey, JSON.stringify(state));
+            showStatus("已保存到本机浏览器");
+          } catch (error) {
+            showStatus("浏览器限制了本地保存，本次先临时保存", true);
+          }
+        }
+
+        function addAgentMessage(role, text) {
+          agentMessages.push({
+            role: role,
+            text: text,
+            time: new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" })
+          });
+          if (agentMessages.length > 12) agentMessages.shift();
+          renderAgent();
+        }
+
+        function showStatus(text, warning) {
+          var target = $("saveStatus");
+          if (!target) return;
+          target.textContent = text + "：" + new Date().toLocaleTimeString("zh-CN", { hour: "2-digit", minute: "2-digit" });
+          target.style.color = warning ? "#c2415d" : "";
+        }
+
+        function escapeHtml(text) {
+          return String(text)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#039;");
+        }
+
+        function formatDuration(ms) {
+          var minutes = Math.floor(Math.max(0, ms || 0) / 60000);
+          if (minutes >= 60) return Math.floor(minutes / 60) + "小时" + (minutes % 60) + "分";
+          if (minutes > 0) return minutes + "分";
+          return "少于1分";
+        }
+
+        function formatClock(ms) {
+          var seconds = Math.floor(Math.max(0, ms || 0) / 1000);
+          return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" + String(seconds % 60).padStart(2, "0");
+        }
+
+        function activeTask() {
+          return state.tasks.find(function (task) {
+            return task.id === activeTaskId;
+          });
+        }
+
+        function commitActiveTime() {
+          var task = activeTask();
+          if (!task || !startedAt) return;
+          task.spentMs += Date.now() - startedAt;
+          startedAt = Date.now();
+        }
+
+        function addTaskFromValues(type) {
+          var input = type === "must" ? $("mustInput") : $("spareInput");
+          var title = input ? input.value.trim() : "";
+          if (!title) {
+            showStatus("请先输入事项内容", true);
+            return;
+          }
+          var subtype = "";
+          var estimate = 0;
+          if (type === "spare") {
+            subtype = $("spareForm").elements.subtype.value;
+            estimate = $("spareForm").elements.estimate.value;
+          }
+          var task = makeTask(title, type, subtype, estimate);
+          state.tasks.unshift(task);
+          lastAddedTaskId = task.id;
+          modeOverrideHint = "";
+          input.value = "";
+          saveState();
+          render();
+          var target = type === "must" ? $("mustList") : $("spareList");
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        window.saveMustFromInput = function () {
+          addTaskFromValues("must");
+        };
+
+        window.saveSpareFromInput = function () {
+          addTaskFromValues("spare");
+        };
+
+        window.startTask = function (id) {
+          if (activeTaskId) commitActiveTime();
+          activeTaskId = id;
+          startedAt = Date.now();
+          var task = activeTask();
+          if (task && task.type === "must") {
+            previousTaskId = id;
+            previousMustTaskId = id;
+          }
+          mode = task && task.type === "spare" ? "spare" : task && task.type === "interrupt" ? "interrupt" : "focus";
+          render();
+        };
+
+        window.finishTask = function (id) {
+          if (activeTaskId === id) commitActiveTime();
+          var task = state.tasks.find(function (item) { return item.id === id; });
+          if (task) {
+            task.done = true;
+            task.completedAt = Date.now();
+          }
+          if (activeTaskId === id) {
+            activeTaskId = "";
+            startedAt = 0;
+            mode = "idle";
+          }
+          saveState();
+          render();
+          if (task) showStatus("已完成：" + task.title);
+          modeOverrideHint = "";
+        };
+
+        window.setSpareFilter = function (label) {
+          spareFilter = label;
+          render();
+        };
+
+        function pickSpareTask(label, maxMinutes) {
+          var candidates = state.tasks.filter(function (task) {
+            if (task.type !== "spare" || task.done) return false;
+            if (label && (task.subtype || "").indexOf(label) < 0) return false;
+            if (maxMinutes && task.estimateMinutes && task.estimateMinutes > maxMinutes) return false;
+            return true;
+          });
+          return candidates[0] || null;
+        }
+
+        function pickMustTask() {
+          return state.tasks.find(function (task) {
+            return task.type === "must" && !task.done;
+          }) || null;
+        }
+
+        function pickResumeMustTask() {
+          return state.tasks.find(function (item) {
+            return item.id === previousMustTaskId && item.type === "must" && !item.done;
+          }) || pickMustTask();
+        }
+
+        function cleanAgentTaskTitle(raw) {
+          return String(raw || "")
+            .replace(/^(请|帮我|帮忙|麻烦)?/g, "")
+            .replace(/^(主线任务|主线|必要事项|必要任务|闲时任务|闲时事项|闲时|临时事项|临时任务|收藏夹|收藏|待看|想看)/g, "")
+            .replace(/^(添加|新增|加个|加一个|加一条|加|记一下|记录|加入|保存|可以|可做|能做|安排)(一个|一条)?/g, "")
+            .replace(/^(到|为|成|进|：|:|-|，|,|\s)+/g, "")
+            .trim();
+        }
+
+        function addTaskByAgent(title, type, subtype, estimateMinutes) {
+          var task = makeTask(title, type, subtype || "", estimateMinutes || 0);
+          state.tasks.unshift(task);
+          lastAddedTaskId = task.id;
+          modeOverrideHint = "";
+          if (type === "spare" && subtype) spareFilter = subtype.indexOf("收藏") >= 0 ? "收藏夹" : "全部";
+          saveState();
+          render();
+          if (type === "must") scrollToList("mustList");
+          if (type === "spare") scrollToList("spareList");
+          if (type === "interrupt") scrollToList("interruptList");
+          return task;
+        }
+
+        function parseAgentAddIntent(raw) {
+          var hasAddWord = /(添加|新增|加个|加一个|加一条|帮我加|加|记一下|记录|加入|保存)/.test(raw);
+          var categorySuggestion = /^(主线任务|主线|必要事项|必要任务|闲时任务|闲时事项|闲时|临时事项|临时任务|收藏夹|收藏|待看|想看).*(可以|可做|能做|安排|：|:)/.test(raw);
+          if (categorySuggestion) hasAddWord = true;
+          if (!hasAddWord) return null;
+
+          var type = "must";
+          var subtype = "";
+          var estimate = 30;
+
+          if (/(闲时|休息|碎片|小事|低能量|恢复)/.test(raw)) {
+            type = "spare";
+            subtype = raw.indexOf("低能量") >= 0 ? "低能量" : raw.indexOf("恢复") >= 0 ? "恢复专注" : "3分钟小事";
+            estimate = raw.indexOf("10分钟") >= 0 ? 10 : 3;
+          }
+          if (/(收藏|链接|待看|想看|文章|视频)/.test(raw)) {
+            type = "spare";
+            subtype = "收藏夹";
+            estimate = 10;
+          }
+          if (/(临时|插入|突然|电话|开会|会议|快递)/.test(raw)) {
+            type = "interrupt";
+            subtype = "Agent记录";
+            estimate = 0;
+          }
+          if (/(主线|必要|必须|重要|今天要|待办)/.test(raw)) {
+            type = "must";
+            subtype = "";
+            estimate = 30;
+          }
+
+          var title = cleanAgentTaskTitle(raw);
+          title = title
+            .replace(/^(主线|必要|闲时|临时|收藏夹|收藏)(任务|事项)?/g, "")
+            .replace(/^(：|:|-|，|,|\s)+/g, "")
+            .trim();
+
+          if (!title || title === raw.trim()) {
+            title = raw.replace(/^(帮我|请|麻烦)?/g, "").trim();
+          }
+
+          return {
+            title: title,
+            type: type,
+            subtype: subtype,
+            estimate: estimate
+          };
+        }
+
+        function scrollToList(listId) {
+          var target = $(listId);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+
+        function returnToMain() {
+          var task = pickResumeMustTask();
+          if (!task) {
+            modeOverrideHint = "现在没有未完成的必要事项可回到。请先在“添加必要事项”里保存一件主线任务。";
+            showStatus("没有可回到的主线，请先添加必要事项", true);
+            render();
+            if ($("mustInput")) {
+              $("mustInput").scrollIntoView({ behavior: "smooth", block: "center" });
+              $("mustInput").focus();
+            }
+            return;
+          }
+
+          if (activeTaskId && activeTaskId !== task.id) {
+            commitActiveTime();
+          }
+          activeTaskId = task.id;
+          previousTaskId = task.id;
+          previousMustTaskId = task.id;
+          startedAt = Date.now();
+          mode = "focus";
+          modeOverrideHint = "";
+          saveState();
+          render();
+          showStatus("已回到主线：" + task.title);
+          scrollToList("mustList");
+        }
+
+        function agentReviewText() {
+          var must = state.tasks.filter(function (task) { return task.type === "must"; });
+          var spare = state.tasks.filter(function (task) { return task.type === "spare"; });
+          var interrupt = state.tasks.filter(function (task) { return task.type === "interrupt"; });
+          var mustDone = must.filter(function (task) { return task.done; }).length;
+          var spareDone = spare.filter(function (task) { return task.done; }).length;
+          var interruptMinutes = Math.round(interrupt.reduce(function (sum, task) { return sum + (task.spentMs || 0); }, 0) / 60000);
+          return "今天必要事项完成 " + mustDone + "/" + must.length + " 件，闲时事项完成 " + spareDone + "/" + spare.length + " 件，临时插入 " + interrupt.length + " 件，约 " + (interruptMinutes || "少于1") + " 分钟。建议复盘时先看：主线没推进是因为没开始，还是被临时事项挤掉了。";
+        }
+
+        function importCollections(raw) {
+          var lines = String(raw || "").split(/\r?\n/).map(function (line) {
+            return line.trim();
+          }).filter(Boolean);
+
+          if (!lines.length) {
+            showStatus("请先粘贴收藏、链接或想看的内容", true);
+            return 0;
+          }
+
+          lines.forEach(function (line) {
+            var title = line.indexOf("http") === 0 ? "阅读收藏链接：" + line : line;
+            state.tasks.unshift(makeTask(title, "spare", "收藏夹", 10));
+          });
+
+          spareFilter = "收藏夹";
+          saveState();
+          render();
+          showStatus("已导入 " + lines.length + " 条收藏为闲时任务");
+          return lines.length;
+        }
+
+        function closeToday() {
+          if (activeTaskId) {
+            commitActiveTime();
+            activeTaskId = "";
+            startedAt = 0;
+          }
+
+          var unfinishedMust = state.tasks.filter(function (task) {
+            return task.type === "must" && !task.done;
+          }).length;
+          var unfinishedSpare = state.tasks.filter(function (task) {
+            return task.type === "spare" && !task.done;
+          }).length;
+          var finished = state.tasks.filter(function (task) {
+            return task.done;
+          }).length;
+
+          state.tasks = state.tasks.filter(function (task) {
+            return task.type !== "interrupt" && !task.done;
+          }).map(function (task) {
+            task.spentMs = 0;
+            task.createdAt = Date.now();
+            return task;
+          });
+
+          mode = "idle";
+          previousTaskId = "";
+          previousMustTaskId = "";
+          lastDayCloseText = "今天已收束：完成 " + finished + " 件，未完成必要事项 " + unfinishedMust + " 件、闲时事项 " + unfinishedSpare + " 件已保留到明天。临时事项已从明日清单中清除，但今天的复盘已经看见它们了。";
+          saveState();
+          render();
+          showStatus("已结束今天，未完成事项已迁移");
+          return lastDayCloseText;
+        }
+
+        function handleAgentInput(text) {
+          var raw = String(text || "").trim();
+          if (!raw) {
+            showStatus("请先告诉 Agent 你的状态", true);
+            return;
+          }
+
+          addAgentMessage("user", raw);
+          var lower = raw.toLowerCase();
+          var reply = "";
+          var addIntent = parseAgentAddIntent(raw);
+
+          if (addIntent && addIntent.title) {
+            var addedTask = addTaskByAgent(addIntent.title, addIntent.type, addIntent.subtype, addIntent.estimate);
+            var typeName = addIntent.type === "must" ? "必要清单" : addIntent.type === "spare" ? "闲时清单" : "临时事项";
+            reply = "已添加到" + typeName + "：" + addedTask.title + "。";
+            $("agentMood").textContent = "已添加";
+          } else if (raw.indexOf("复盘") >= 0 || raw.indexOf("总结") >= 0) {
+            reply = agentReviewText();
+            $("agentMood").textContent = "复盘";
+          } else if (raw.indexOf("收藏") >= 0 || raw.indexOf("链接") >= 0 || raw.indexOf("想看") >= 0) {
+            var count = importCollections($("collectionInput").value);
+            reply = count
+              ? "我已把收藏区里的 " + count + " 条内容转成闲时任务，并切到“收藏夹”筛选。"
+              : "你可以先把收藏链接、文章标题或想看的内容粘到“收藏夹转行动”里，一行一个，我再帮你转成闲时任务。";
+            $("agentMood").textContent = "整理";
+          } else if (raw.indexOf("结束今天") >= 0 || raw.indexOf("迁移") >= 0 || raw.indexOf("明天") >= 0 || raw.indexOf("收束") >= 0) {
+            reply = closeToday();
+            $("agentMood").textContent = "收束";
+          } else if (raw.indexOf("临时") >= 0 || raw.indexOf("开会") >= 0 || raw.indexOf("电话") >= 0 || raw.indexOf("插入") >= 0) {
+            var title = raw.replace("我", "").replace("了", "").trim() || "临时事项";
+            var task = makeTask(title, "interrupt", "Agent记录", 0);
+            state.tasks.unshift(task);
+            saveState();
+            window.startTask(task.id);
+            reply = "我已帮你记录为临时事项，并开始计时。结束后点“完成当前”，它会进入今天的时间账本。";
+            $("agentMood").textContent = "临时";
+          } else if (raw.indexOf("累") >= 0 || raw.indexOf("烦") >= 0 || raw.indexOf("低能量") >= 0 || raw.indexOf("不想") >= 0) {
+            var lowTask = pickSpareTask("低能量", 10) || pickSpareTask("恢复专注", 10) || pickSpareTask("", 10);
+            if (lowTask) {
+              window.startTask(lowTask.id);
+              reply = "我先不推大任务，帮你切到一个低负担事项：" + lowTask.title + "。做完它，状态回来一点再回主线。";
+            } else {
+              reply = "现在适合做一个低负担小事。我建议先新增一个：喝水、拉伸、整理桌面一个角落，任选一个。";
+            }
+            $("agentMood").textContent = "恢复";
+          } else if (raw.indexOf("分钟") >= 0 || lower.indexOf("min") >= 0 || raw.indexOf("一会") >= 0 || raw.indexOf("碎片") >= 0) {
+            var match = raw.match(/(\d+)\s*分钟/);
+            var limit = match ? Number(match[1]) : 10;
+            var quickTask = pickSpareTask("3分钟小事", limit) || pickSpareTask("", limit);
+            if (quickTask) {
+              window.startTask(quickTask.id);
+              reply = "我帮你选了一个适合 " + limit + " 分钟内完成的事项：" + quickTask.title + "。";
+            } else {
+              reply = "现在没有符合时长的闲时事项。你可以点“AI 推荐一件”，我会补一个小任务。";
+            }
+            $("agentMood").textContent = "碎片";
+          } else if (raw.indexOf("开始") >= 0 || raw.indexOf("主线") >= 0 || raw.indexOf("必要") >= 0) {
+            var mustTask = pickResumeMustTask();
+            if (mustTask) {
+              returnToMain();
+              reply = "我帮你回到主线，当前开始：" + mustTask.title + "。";
+            } else {
+              reply = "必要清单里暂时没有未完成事项，可以先添加今天最重要的一件事。";
+            }
+            $("agentMood").textContent = "主线";
+          } else {
+            var nextTask = pickMustTask() || pickSpareTask("", 10);
+            if (nextTask) {
+              reply = "我先给你一个不需要再筛选的下一步：" + nextTask.title + "。如果你愿意，我可以直接帮你开始它。";
+            } else {
+              reply = "我听到了。现在清单还比较空，可以先写一个必要事项，或者让我推荐一个闲时小事。";
+            }
+            $("agentMood").textContent = "判断中";
+          }
+
+          addAgentMessage("agent", reply);
+          saveState();
+          render();
+        }
+
+        function renderList(containerId, tasks) {
+          var container = $(containerId);
+          if (!container) return;
+          if (!tasks.length) {
+            container.innerHTML = '<div class="empty">这里还没有事项</div>';
+            return;
+          }
+          container.innerHTML = tasks.map(function (task) {
+            var tag = task.subtype || (task.type === "must" ? "必要" : task.type === "spare" ? "闲时" : "临时");
+            var estimate = task.estimateMinutes ? " · 预计 " + task.estimateMinutes + " 分钟" : "";
+            return '<article class="task-card ' + (task.done ? "done " : "") + (task.id === lastAddedTaskId ? "highlight " : "") + (task.id === activeTaskId ? "active-task" : "") + '">' +
+              '<div class="task-title"><strong>' + escapeHtml(task.title) + '</strong><span class="tag ' + task.type + '">' + escapeHtml(tag) + '</span></div>' +
+              '<div class="task-meta">' + (task.done ? "已完成" : "未完成") + ' · 已记录 ' + formatDuration(task.spentMs) + estimate + '</div>' +
+              '<div class="task-actions"><button type="button" onclick="window.startTask(\'' + task.id + '\')" ' + (task.done ? "disabled" : "") + '>' + (task.id === activeTaskId ? "进行中" : "开始") + '</button>' +
+              '<button type="button" onclick="window.finishTask(\'' + task.id + '\')" ' + (task.done ? "disabled" : "") + '>完成</button></div>' +
+              '</article>';
+          }).join("");
+        }
+
+        function renderStatus() {
+          var task = activeTask();
+          var copy = {
+            idle: ["准备开始", "选择一件必要事项开始，或者先记录一个临时插入。"],
+            focus: ["主线进行中", "保持在必要清单上，完成后打标。"],
+            spare: ["闲时模式", "现在适合处理轻一点、恢复一点的小事。"],
+            interrupt: ["临时事项中", "先把插入事项记录下来，结束后就能看见它占用了多少时间。"]
+          };
+          $("modeTitle").textContent = copy[mode][0];
+          var canReturnMain = !!pickMustTask();
+          $("modeHint").textContent = modeOverrideHint || copy[mode][1];
+          $("activeTaskText").textContent = task ? task.title : "还没有开始事项";
+          $("timerText").textContent = task ? formatClock(Date.now() - startedAt) : "00:00";
+          $("statusPanel").className = "status-panel mode-" + mode;
+          $("pauseBtn").className = mode === "spare" ? "active-action spare-action" : "";
+          $("resumeBtn").className = mode === "focus" ? "active-action focus-action" : canReturnMain ? "main-ready-action" : "";
+          $("finishBtn").className = task ? "active-action finish-action" : "";
+          $("interruptBtn").className = mode === "interrupt" ? "active-action interrupt-action" : "";
+          $("pauseBtn").disabled = mode === "spare";
+          $("resumeBtn").disabled = false;
+          $("finishBtn").disabled = !task;
+          $("pauseBtn").textContent = mode === "spare" ? "已在闲时模式" : "暂停并切到闲时";
+          $("resumeBtn").textContent = mode === "focus" ? "主线进行中" : "回到主线";
+          $("resumeBtn").title = canReturnMain ? "切回必要清单里的未完成事项" : "目前没有未完成的必要事项，请先添加";
+          $("finishBtn").textContent = task ? "完成正在计时" : "没有正在计时";
+        }
+
+        function renderSummary() {
+          var totals = { must: 0, spare: 0, interrupt: 0 };
+          state.tasks.forEach(function (task) {
+            totals[task.type] += task.spentMs || 0;
+          });
+          var task = activeTask();
+          if (task) totals[task.type] += Date.now() - startedAt;
+          $("summaryGrid").innerHTML = [
+            ["必要事项", totals.must],
+            ["闲时事项", totals.spare],
+            ["临时事项", totals.interrupt],
+            ["总记录", totals.must + totals.spare + totals.interrupt]
+          ].map(function (item) {
+            return '<div class="summary-item"><strong>' + formatDuration(item[1]) + '</strong><span>' + item[0] + '</span></div>';
+          }).join("");
+        }
+
+        function renderReview() {
+          var must = state.tasks.filter(function (task) { return task.type === "must"; });
+          var spare = state.tasks.filter(function (task) { return task.type === "spare"; });
+          var interrupt = state.tasks.filter(function (task) { return task.type === "interrupt"; });
+          var mustDone = must.filter(function (task) { return task.done; }).length;
+          var spareDone = spare.filter(function (task) { return task.done; }).length;
+          $("reviewGrid").innerHTML =
+            '<article class="review-card"><strong>主线推进</strong><p>必要事项完成 ' + mustDone + '/' + must.length + ' 件。</p></article>' +
+            '<article class="review-card"><strong>恢复与闲时</strong><p>闲时事项完成 ' + spareDone + '/' + spare.length + ' 件。</p></article>' +
+            '<article class="review-card"><strong>临时插入</strong><p>今天记录了 ' + interrupt.length + ' 件临时事项。</p></article>';
+          $("dayCloseText").textContent = lastDayCloseText;
+        }
+
+        function renderAgent() {
+          var chat = $("agentChat");
+          if (!chat) return;
+          if (!agentMessages.length) {
+            chat.innerHTML = '<div class="agent-message agent"><strong>状态 Agent</strong>你可以直接说：“帮我加主线任务：写招聘复盘”“加一个闲时小事：整理桌面”“记录临时电话”“我只有10分钟”。</div>';
+            return;
+          }
+          chat.innerHTML = agentMessages.map(function (message) {
+            return '<div class="agent-message ' + message.role + '"><strong>' + (message.role === "user" ? "你" : "状态 Agent") + ' · ' + message.time + '</strong>' + escapeHtml(message.text) + '</div>';
+          }).join("");
+          chat.scrollTop = chat.scrollHeight;
+        }
+
+        function render() {
+          $("todayText").textContent = new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric", weekday: "long" });
+          var must = state.tasks.filter(function (task) { return task.type === "must"; });
+          var allSpare = state.tasks.filter(function (task) { return task.type === "spare"; });
+          var spare = spareFilter === "全部" ? allSpare : allSpare.filter(function (task) { return (task.subtype || "").indexOf(spareFilter) >= 0; });
+          var interrupt = state.tasks.filter(function (task) { return task.type === "interrupt"; });
+          $("mustCount").textContent = must.filter(function (task) { return task.done; }).length + "/" + must.length + " 已完成";
+          $("interruptCount").textContent = interrupt.length + " 件";
+          $("spareFilters").innerHTML = spareFilters.map(function (label) {
+            return '<button type="button" class="' + (spareFilter === label ? "active" : "") + '" onclick="window.setSpareFilter(\'' + label + '\')">' + label + '</button>';
+          }).join("");
+          renderList("mustList", must);
+          renderList("spareList", spare);
+          renderList("interruptList", interrupt);
+          renderStatus();
+          renderSummary();
+          renderReview();
+          renderAgent();
+        }
+
+        $("mustSaveBtn").onclick = window.saveMustFromInput;
+        $("spareSaveBtn").onclick = window.saveSpareFromInput;
+        $("mustInput").addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            window.saveMustFromInput();
+          }
+        });
+        $("spareInput").addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            window.saveSpareFromInput();
+          }
+        });
+        $("recommendBtn").onclick = function () {
+          var idea = spareIdeas[Math.floor(Math.random() * spareIdeas.length)];
+          var task = makeTask(idea[0], "spare", "AI推荐 · " + idea[1], idea[2]);
+          state.tasks.unshift(task);
+          lastAddedTaskId = task.id;
+          saveState();
+          render();
+        };
+        $("importCollectionBtn").onclick = function () {
+          var count = importCollections($("collectionInput").value);
+          if (count) $("collectionInput").value = "";
+        };
+        $("agentSendBtn").onclick = function () {
+          var input = $("agentInput");
+          handleAgentInput(input.value);
+          input.value = "";
+        };
+        $("agentInput").addEventListener("keydown", function (event) {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            $("agentSendBtn").click();
+          }
+        });
+        document.querySelectorAll("[data-agent-prompt]").forEach(function (button) {
+          button.addEventListener("click", function () {
+            handleAgentInput(button.getAttribute("data-agent-prompt"));
+          });
+        });
+        $("pauseBtn").onclick = function () {
+          if (activeTaskId) {
+            var current = activeTask();
+            commitActiveTime();
+            if (current && current.type === "must") {
+              previousTaskId = activeTaskId;
+              previousMustTaskId = activeTaskId;
+            }
+          }
+          var next = state.tasks.find(function (task) { return task.type === "spare" && !task.done; });
+          if (next) {
+            window.startTask(next.id);
+            showStatus("已切到闲时：" + next.title);
+          } else {
+            activeTaskId = "";
+            startedAt = 0;
+            mode = "spare";
+            render();
+            showStatus("已进入闲时模式，但闲时清单里还没有未完成事项", true);
+          }
+        };
+        $("resumeBtn").onclick = function () {
+          returnToMain();
+        };
+        $("finishBtn").onclick = function () {
+          if (activeTaskId) window.finishTask(activeTaskId);
+        };
+        $("newDayBtn").onclick = function () {
+          closeToday();
+        };
+        $("interruptBtn").onclick = function () {
+          var title = prompt("临时发生了什么？例如：临时电话 / 同事咨询 / 快递");
+          if (!title) return;
+          var task = makeTask(title, "interrupt", "临时", 0);
+          state.tasks.unshift(task);
+          saveState();
+          window.startTask(task.id);
+        };
+
+        window.addEventListener("error", function (event) {
+          showStatus("页面脚本出错：" + event.message, true);
+        });
+
+        render();
+        showStatus("脚本已加载，点击保存会加入清单");
+        window.setInterval(function () {
+          renderStatus();
+          renderSummary();
+        }, 1000);
+      })();
+    </script>
+  </body>
+</html>

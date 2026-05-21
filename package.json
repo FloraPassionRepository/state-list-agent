@@ -1,0 +1,11 @@
+{
+  "name": "state-list-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "一个状态驱动的每日清单 Agent 原型",
+  "scripts": {
+    "check": "node scripts/check-inline-script.js",
+    "start": "npx serve ."
+  },
+  "devDependencies": {}
+}
